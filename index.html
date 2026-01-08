@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Medical Report Summarization</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1e40af;
+            --success: #16a34a;
+            --warning: #f59e0b;
+            --error: #dc2626;
+            --bg-dark: #0f172a;
+            --bg-card: #1e293b;
+            --text-primary: #f8fafc;
+            --text-secondary: #cbd5e1;
+            --border: #334155;
+            --accent-cyan: #06b6d4;
+            --accent-purple: #8b5cf6;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, var(--bg-dark) 0%, #1e293b 100%);
+            color: var(--text-primary);
+            min-height: 100vh;
+            padding: 2rem;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 3rem;
+            animation: fadeInDown 0.6s ease-out;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 0.5rem;
+        }
+
+        .header p {
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+        }
+
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 1rem;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            animation: fadeInUp 0.6s ease-out;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        .upload-zone {
+            border: 2px dashed var(--border);
+            border-radius: 0.75rem;
+            padding: 3rem 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .upload-zone::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(6, 182, 212, 0.1), transparent);
+            transition: left 0.5s ease;
+        }
+
+        .upload-zone:hover::before {
+            left: 100%;
+        }
+
+        .upload-zone:hover {
+            border-color: var(--accent-cyan);
+            background: rgba(6, 182, 212, 0.05);
+        }
+
+        .upload-zone.dragging {
+            border-color: var(--accent-purple);
+            background: rgba(139, 92, 246, 0.1);
+        }
+
+        .upload-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            display: block;
+        }
+
+        .upload-zone h3 {
+            font-size: 1.25rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .upload-zone p {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .btn {
+            padding: 0.875rem 2rem;
+            border: none;
+            border-radius: 0.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.2);
+            transform: translate(-50%, -50%);
+            transition: width 0.6s, height 0.6s;
+        }
+
+        .btn:hover::before {
+            width: 300px;
+            height: 300px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary), var(--accent-cyan));
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(37, 99, 235, 0.4);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .status-section {
+            display: none;
+        }
+
+        .status-section.active {
+            display: block;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 0.5rem 1rem;
+            border-radius: 2rem;
+            font-size: 0.875rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+        }
+
+        .status-processing {
+            background: linear-gradient(135deg, var(--warning), #fb923c);
+            color: white;
+            animation: pulse 2s infinite;
+        }
+
+        .status-completed {
+            background: linear-gradient(135deg, var(--success), #22c55e);
+            color: white;
+        }
+
+        .status-error {
+            background: linear-gradient(135deg, var(--error), #ef4444);
+            color: white;
+        }
+
+        .report-output {
+            background: #0f172a;
+            border: 1px solid var(--border);
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            max-height: 600px;
+            overflow-y: auto;
+            font-family: 'Monaco', 'Consolas', monospace;
+            font-size: 0.9rem;
+            line-height: 1.8;
+            white-space: pre-wrap;
+        }
+
+        .report-output::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .report-output::-webkit-scrollbar-track {
+            background: var(--bg-card);
+            border-radius: 4px;
+        }
+
+        .report-output::-webkit-scrollbar-thumb {
+            background: var(--accent-cyan);
+            border-radius: 4px;
+        }
+
+        .spinner {
+            border: 3px solid rgba(255, 255, 255, 0.1);
+            border-top: 3px solid var(--accent-cyan);
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 1rem auto;
+        }
+
+        .file-list {
+            margin-top: 1rem;
+            padding: 1rem;
+            background: rgba(6, 182, 212, 0.05);
+            border-radius: 0.5rem;
+            border: 1px solid rgba(6, 182, 212, 0.2);
+        }
+
+        .file-item {
+            padding: 0.5rem;
+            margin: 0.25rem 0;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 0.25rem;
+            font-size: 0.875rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .file-item::before {
+            content: '📄';
+        }
+
+        @keyframes fadeInDown {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.7;
+            }
+        }
+
+        .info-box {
+            background: rgba(0, 255, 255, 0.1);
+            border: 1px solid rgba(0, 255, 255, 0.3);
+            border-radius: 8px;
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .info-box h3 {
+            color: #00ffff;
+            margin-bottom: 0.5rem;
+        }
+
+        .info-box ul {
+            list-style: none;
+            padding-left: 0;
+        }
+
+        .info-box li::before {
+            content: "▸ ";
+            color: #00ffff;
+        }
+
+        .upload-tabs {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+            border-bottom: 2px solid rgba(138, 43, 226, 0.3);
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 1rem;
+            background: transparent;
+            border: none;
+            border-bottom: 3px solid transparent;
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 500;
+        }
+
+        .tab-btn:hover {
+            color: #00ffff;
+            background: rgba(0, 255, 255, 0.05);
+        }
+
+        .tab-btn.active {
+            color: #fff;
+            border-bottom-color: #00ffff;
+            background: rgba(0, 255, 255, 0.1);
+        }
+
+        .upload-tab {
+            display: none;
+            animation: fadeInUp 0.3s;
+        }
+
+        .upload-tab.active {
+            display: block;
+        }
+
+        /* Citation Styles */
+        .citation {
+            display: inline-block;
+            background: rgba(0, 255, 255, 0.15);
+            color: #00ffff;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.85em;
+            cursor: pointer;
+            border: 1px solid rgba(0, 255, 255, 0.3);
+            transition: all 0.2s;
+            font-weight: 500;
+        }
+
+        .citation:hover {
+            background: rgba(0, 255, 255, 0.3);
+            border-color: #00ffff;
+            transform: translateY(-1px);
+            box-shadow: 0 2px 8px rgba(0, 255, 255, 0.3);
+        }
+
+        /* Modal Overlay */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(4px);
+            z-index: 1000;
+            animation: fadeIn 0.2s;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Modal Content */
+        .modal-content {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border: 2px solid var(--accent-cyan);
+            border-radius: 12px;
+            padding: 2rem;
+            max-width: 600px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+            animation: slideUp 0.3s;
+            position: relative;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            padding-bottom: 1rem;
+            border-bottom: 2px solid rgba(0, 255, 255, 0.3);
+        }
+
+        .modal-header h3 {
+            color: #00ffff;
+            margin: 0;
+            font-size: 1.3rem;
+        }
+
+        .modal-close {
+            background: rgba(220, 38, 38, 0.2);
+            border: 1px solid #dc2626;
+            color: #ff6b6b;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+
+        .modal-close:hover {
+            background: rgba(220, 38, 38, 0.4);
+            transform: rotate(90deg);
+        }
+
+        .modal-body {
+            color: var(--text-primary);
+        }
+
+        .modal-body .info-row {
+            margin-bottom: 1rem;
+            padding: 0.75rem;
+            background: rgba(6, 182, 212, 0.05);
+            border-left: 3px solid var(--accent-cyan);
+            border-radius: 4px;
+        }
+
+        .modal-body .info-row strong {
+            color: var(--accent-cyan);
+            display: block;
+            margin-bottom: 0.25rem;
+            font-size: 0.9rem;
+        }
+
+        .modal-body .info-row span {
+            color: var(--text-primary);
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+
+            to {
+                opacity: 1;
+            }
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🏥 Medical Report Summarization</h1>
+            <p>AI-powered multi-report analysis and extraction</p>
+        </div>
+
+        <div class="upload-section">
+            <!-- Tab Selection -->
+            <div class="upload-tabs">
+                <button class="tab-btn active" data-tab="zip">
+                    📦 Upload ZIP File
+                </button>
+                <button class="tab-btn" data-tab="folder">
+                    📁 Upload Folder / Files
+                </button>
+            </div>
+
+            <!-- ZIP Upload Tab -->
+            <div id="zipUploadTab" class="upload-tab active">
+                <div id="zipUploadZone" class="upload-zone">
+                    <div class="upload-icon">📦</div>
+                    <div class="upload-text">Drag & Drop ZIP File Here</div>
+                    <div class="upload-subtext">or click to browse</div>
+                    <input type="file" id="zipFileInput" accept=".zip,application/zip" style="display: none;">
+                </div>
+            </div>
+
+            <!-- Folder / Files Upload Tab -->
+            <div id="folderUploadTab" class="upload-tab">
+                <div id="folderUploadZone" class="upload-zone">
+                    <div class="upload-icon">📁</div>
+                    <div class="upload-text">Drag & Drop Folder or PDF/DOCX Files</div>
+                    <div class="upload-subtext">or choose an option below</div>
+
+                    <!-- Upload Options Buttons -->
+                    <div style="display: flex; gap: 1rem; margin-top: 1.5rem; justify-content: center;">
+                        <button type="button" id="selectFolderBtn" class="btn"
+                            style="padding: 0.75rem 1.5rem; background: rgba(6, 182, 212, 0.2); border: 1px solid var(--accent-cyan); color: var(--accent-cyan); font-size: 0.95rem;">
+                            📁 Select Folder
+                        </button>
+                        <button type="button" id="selectFilesBtn" class="btn"
+                            style="padding: 0.75rem 1.5rem; background: rgba(139, 92, 246, 0.2); border: 1px solid var(--accent-purple); color: var(--accent-purple); font-size: 0.95rem;">
+                            📄 Select PDF/DOCX
+                        </button>
+                    </div>
+
+                    <input type="file" id="folderFileInput" multiple webkitdirectory directory style="display: none;">
+                    <input type="file" id="individualFilesInput" multiple
+                        accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                        style="display: none;">
+                </div>
+            </div>
+
+            <div id="fileList" class="file-list" style="display: none;"></div>
+            <div style="text-align: center; margin-top: 1.5rem;">
+                <button class="btn btn-primary" id="uploadBtn" disabled>
+                    <span style="position: relative;">🚀 Start Analysis</span>
+                </button>
+            </div>
+            <ul>
+                <li>Automatically identifies multiple reports in single files</li>
+                <li>Extracts patient info, diagnoses, treatment, and timeline</li>
+                <li>Consolidates findings across all documents</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="card status-section" id="statusSection">
+        <span class="status-badge" id="statusBadge">Processing...</span>
+        <div class="spinner" id="spinner"></div>
+        <p id="statusText" style="text-align: center; margin-top: 1rem;">Analyzing medical reports...</p>
+    </div>
+
+    <div class="card status-section" id="resultSection">
+        <h2 style="margin-bottom: 1rem;">📊 Analysis Results</h2>
+        <div class="report-output" id="reportOutput"></div>
+    </div>
+    </div>
+
+    <!-- Citation Modal -->
+    <div class="modal-overlay" id="citationModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>📄 Source Citation</h3>
+                <button class="modal-close" id="modalClose">×</button>
+            </div>
+            <div class="modal-body" id="modalBody">
+                <!-- Citation details will be inserted here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const WEBHOOK_START = 'https://n8n-nick.abapi.dev/webhook/medical-report-start';
+        const WEBHOOK_STATUS = 'https://n8n-nick.abapi.dev/webhook/medical-report-status';
+
+        // Tab elements
+        const tabBtns = document.querySelectorAll('.tab-btn');
+        const zipTab = document.getElementById('zipUploadTab');
+        const folderTab = document.getElementById('folderUploadTab');
+
+        // Upload zones
+        const zipUploadZone = document.getElementById('zipUploadZone');
+        const folderUploadZone = document.getElementById('folderUploadZone');
+
+        // File inputs
+        const zipFileInput = document.getElementById('zipFileInput');
+        const folderFileInput = document.getElementById('folderFileInput');
+
+        // Common elements
+        const fileList = document.getElementById('fileList');
+        const analyzeBtn = document.getElementById('uploadBtn'); // Renamed from uploadBtn to analyzeBtn in instruction, but HTML still uses uploadBtn
+        const statusSection = document.getElementById('statusSection'); // Renamed from statusBox in instruction, but HTML still uses statusSection
+        const resultSection = document.getElementById('resultSection'); // Renamed from outputBox in instruction, but HTML still uses resultSection
+        const statusBadge = document.getElementById('statusBadge');
+        const statusText = document.getElementById('statusText');
+        const reportOutput = document.getElementById('reportOutput');
+        const spinner = document.getElementById('spinner');
+
+        let selectedFiles = [];
+        let uploadMode = 'zip'; // Current upload mode
+
+        // Citation Modal Elements
+        const citationModal = document.getElementById('citationModal');
+        const modalClose = document.getElementById('modalClose');
+        const modalBody = document.getElementById('modalBody');
+
+        // Tab switching logic
+        tabBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const tab = btn.dataset.tab;
+
+                // Update active tab buttons
+                tabBtns.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+
+                // Show/hide tab content
+                if (tab === 'zip') {
+                    zipTab.classList.add('active');
+                    folderTab.classList.remove('active');
+                    uploadMode = 'zip';
+                } else {
+                    folderTab.classList.add('active');
+                    zipTab.classList.remove('active');
+                    uploadMode = 'folder';
+                }
+
+                // Reset file selection
+                selectedFiles = [];
+                fileList.style.display = 'none';
+                analyzeBtn.disabled = true;
+            });
+        });
+
+        // ZIP Upload handlers
+        zipUploadZone.addEventListener('click', () => zipFileInput.click());
+
+        zipUploadZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            zipUploadZone.classList.add('dragging');
+        });
+
+        zipUploadZone.addEventListener('dragleave', () => {
+            zipUploadZone.classList.remove('dragging');
+        });
+
+        zipUploadZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            zipUploadZone.classList.remove('dragging');
+
+            const files = Array.from(e.dataTransfer.files);
+            const zipFile = files.find(f => f.name.endsWith('.zip'));
+
+            if (zipFile) {
+                selectedFiles = [zipFile];
+                updateFileList();
+            } else {
+                alert('Please drop a ZIP file');
+            }
+        });
+
+        zipFileInput.addEventListener('change', (e) => {
+            selectedFiles = Array.from(e.target.files);
+            updateFileList();
+        });
+
+        // Folder Upload handlers
+        const individualFilesInput = document.getElementById('individualFilesInput');
+        const selectFolderBtn = document.getElementById('selectFolderBtn');
+        const selectFilesBtn = document.getElementById('selectFilesBtn');
+
+        // Button handlers - direct selection without dialog
+        selectFolderBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            folderFileInput.click();
+        });
+
+        selectFilesBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            individualFilesInput.click();
+        });
+
+        folderUploadZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            folderUploadZone.classList.add('dragging');
+        });
+
+        folderUploadZone.addEventListener('dragleave', () => {
+            folderUploadZone.classList.remove('dragging');
+        });
+
+        folderUploadZone.addEventListener('drop', async (e) => {
+            e.preventDefault();
+            folderUploadZone.classList.remove('dragging');
+
+            const items = e.dataTransfer.items;
+            const files = e.dataTransfer.files;
+            selectedFiles = [];
+
+            // Check if dropping files or folders
+            if (items && items.length > 0) {
+                // Try to process as folder structure first
+                let hasDirectory = false;
+                for (let item of items) {
+                    const entry = item.webkitGetAsEntry();
+                    if (entry) {
+                        if (entry.isDirectory) {
+                            hasDirectory = true;
+                        }
+                        await processEntry(entry);
+                    }
+                }
+
+                // If no directories found, filter for PDF/DOCX only
+                if (!hasDirectory) {
+                    selectedFiles = selectedFiles.filter(file => {
+                        const name = file.name.toLowerCase();
+                        return name.endsWith('.pdf') || name.endsWith('.docx');
+                    });
+
+                    if (selectedFiles.length === 0) {
+                        alert('Please drop PDF or DOCX files only');
+                        return;
+                    }
+                }
+            }
+
+            updateFileList();
+        });
+
+        folderFileInput.addEventListener('change', (e) => {
+            selectedFiles = Array.from(e.target.files);
+            updateFileList();
+        });
+
+        individualFilesInput.addEventListener('change', (e) => {
+            selectedFiles = Array.from(e.target.files);
+            updateFileList();
+        });
+
+        async function processEntry(entry, path = '') {
+            if (entry.isFile) {
+                const file = await new Promise(resolve => entry.file(resolve));
+                file.webkitRelativePath = path + file.name;
+                selectedFiles.push(file);
+            } else if (entry.isDirectory) {
+                const reader = entry.createReader();
+                const entries = await new Promise(resolve => reader.readEntries(resolve));
+                for (let childEntry of entries) {
+                    await processEntry(childEntry, path + entry.name + '/');
+                }
+            }
+        }
+
+        function updateFileList() {
+            if (selectedFiles.length === 0) {
+                fileList.innerHTML = '';
+                fileList.style.display = 'none';
+                analyzeBtn.disabled = true;
+                return;
+            }
+
+            const folders = new Set();
+            selectedFiles.forEach(file => {
+                const path = file.webkitRelativePath || file.name;
+                const folder = path.split('/')[0];
+                folders.add(folder);
+            });
+
+            fileList.innerHTML = `
+                <strong>📁 ${folders.size} folder(s) selected | ${selectedFiles.length} file(s) total</strong>
+                ${Array.from(folders).map(f => `<div class="file-item">${f}</div>`).join('')}
+            `;
+            fileList.style.display = 'block';
+            analyzeBtn.disabled = false;
+        }
+
+        analyzeBtn.addEventListener('click', async () => {
+            if (selectedFiles.length === 0) return;
+
+            analyzeBtn.disabled = true;
+            statusSection.classList.add('active');
+            resultSection.classList.remove('active');
+
+            const formData = new FormData();
+            selectedFiles.forEach(file => {
+                formData.append('files', file, file.webkitRelativePath || file.name);
+            });
+
+            try {
+                // Start processing
+                const startResponse = await fetch(WEBHOOK_START, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!startResponse.ok) throw new Error('Failed to start processing');
+
+                const startData = await startResponse.json();
+                const jobId = startData.jobId;
+
+                statusText.textContent = `Job ID: ${jobId} | Analyzing medical reports...`;
+
+                // Poll for status
+                pollStatus(jobId);
+
+            } catch (error) {
+                showError('Failed to upload: ' + error.message);
+                analyzeBtn.disabled = false;
+            }
+        });
+
+        async function pollStatus(jobId) {
+            let elapsedSeconds = 0;
+            const startTime = Date.now();
+
+            const interval = setInterval(async () => {
+                elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+                const minutes = Math.floor(elapsedSeconds / 60);
+                const seconds = elapsedSeconds % 60;
+                const timeDisplay = `${minutes}m ${seconds}s`;
+
+                try {
+                    const response = await fetch(`${WEBHOOK_STATUS}?jobId=${jobId}`);
+                    const data = await response.json();
+
+                    if (data.status === 'completed') {
+                        clearInterval(interval);
+                        showResult(data.result.report);
+                    } else if (data.status === 'error') {
+                        clearInterval(interval);
+                        showError('Processing failed: ' + (data.message || 'Unknown error'));
+                    } else {
+                        // No timeout - will wait indefinitely
+                        const progressInfo = data.progress || 'Processing...';
+                        statusText.textContent = `Status: ${data.status} | ${progressInfo} | Elapsed: ${timeDisplay}`;
+                    }
+                } catch (error) {
+                    // Continue polling even on network errors
+                    console.error('Status check error (will retry):', error);
+                    statusText.textContent = `Checking status... | Elapsed: ${timeDisplay} | Will retry...`;
+                }
+            }, 2000); // Poll every 2 seconds
+        }
+
+        // Citation Modal Display Functions
+        function showCitationModal(citeId, citations) {
+            const citation = citations.find(c => c.id === parseInt(citeId));
+            if (!citation) {
+                console.error('Citation not found:', citeId);
+                return;
+            }
+
+            // Format confidence as percentage
+            const confidencePercent = (citation.confidence * 100).toFixed(2);
+            const confidenceColor = citation.confidence >= 0.9 ? '#10b981' :
+                citation.confidence >= 0.8 ? '#f59e0b' : '#ef4444';
+
+            // Build modal content with excerpt emphasis
+            modalBody.innerHTML = `
+                <div class="citation-header" style="font-size: 1.1rem; margin-bottom: 1.5rem; color: #00ffff;">
+                    📄 Trích Dẫn (Citation Reference)
+                </div>
+
+                <div class="info-row" style="background: rgba(0, 255, 255, 0.1); border-left-width: 4px;">
+                    <strong>📋 Citation Number</strong>
+                    <span style="font-size: 1.2rem; color: #00ffff;">[${citation.id}]</span>
+                </div>
+
+                <div class="info-row">
+                    <strong>📄 Source Document (Nguồn)</strong>
+                    <span style="font-family: monospace; color: #00ffff;">${citation.filename}</span>
+                </div>
+
+                <div class="info-row">
+                    <strong>📍 Section/Field</strong>
+                    <span>${citation.section || 'Not specified'}</span>
+                </div>
+
+                <div class="info-row">
+                    <strong>🎯 Data Point</strong>
+                    <span style="color: var(--accent-purple);">${citation.dataPoint || 'General'}</span>
+                </div>
+
+                <div class="info-row">
+                    <strong>📊 Confidence Score (Mức độ liên quan)</strong>
+                    <span style="color: ${confidenceColor}; font-weight: 600; font-size: 1.1rem;">
+                        ${confidencePercent}% (${citation.confidence.toFixed(2)})
+                    </span>
+                </div>
+
+                <div class="excerpt-box" style="background: rgba(139, 92, 246, 0.1); border-left: 4px solid var(--accent-purple); padding: 1rem; margin: 1.5rem 0; border-radius: 6px;">
+                    <strong style="display: block; margin-bottom: 0.75rem; color: var(--accent-purple);">
+                        📝 Original Text Excerpt (Nội dung gốc):
+                    </strong>
+                    <p style="font-style: italic; color: var(--text-secondary); line-height: 1.8; margin: 0; white-space: pre-wrap;">
+                        "${citation.excerpt}"
+                    </p>
+                </div>
+            `;
+
+            citationModal.classList.add('active');
+        }
+
+        // Close modal handlers
+        modalClose.addEventListener('click', () => {
+            citationModal.classList.remove('active');
+        });
+
+        citationModal.addEventListener('click', (e) => {
+            if (e.target === citationModal) {
+                citationModal.classList.remove('active');
+            }
+        });
+
+        // ESC key to close
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && citationModal.classList.contains('active')) {
+                citationModal.classList.remove('active');
+            }
+        });
+
+        function showResult(reportData) {
+            statusSection.classList.remove('active');
+            resultSection.classList.add('active');
+
+            // Parse JSON response
+            let summary, citations;
+            try {
+                const parsed = JSON.parse(reportData);
+                summary = parsed.summary || reportData;
+                citations = parsed.citations || [];
+            } catch (e) {
+                // Fallback: if not JSON, treat as plain text
+                console.warn('Response is not JSON, falling back to text parsing');
+                summary = reportData;
+                citations = [];
+            }
+
+            // Replace [CITE:N] with clickable citation numbers
+            const processedText = summary.replace(/\[CITE:(\d+)\]/g, (match, id) => {
+                return `<span class="citation" data-cite-id="${id}">(${id})</span>`;
+            });
+
+            reportOutput.innerHTML = processedText;
+
+            // Store citations globally for modal access
+            window.reportCitations = citations;
+
+            // Attach click handlers to citations
+            const citationElements = reportOutput.querySelectorAll('.citation');
+            citationElements.forEach(element => {
+                element.addEventListener('click', () => {
+                    const citeId = parseInt(element.dataset.citeId);
+                    showCitationModal(citeId, citations);
+                });
+            });
+
+            analyzeBtn.disabled = false;
+        }
+
+        function showError(message) {
+            statusBadge.className = 'status-badge status-error';
+            statusBadge.textContent = 'Error';
+            statusText.textContent = message;
+            spinner.style.display = 'none';
+            analyzeBtn.disabled = false;
+        }
+    </script>
+</body>
+
+</html>
